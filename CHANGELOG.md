@@ -1,5 +1,11 @@
 # @borrowbetter/arpcsdk
 
+## 0.9.1
+
+### Patch Changes
+
+- [#23](https://github.com/BorrowBetter/arpcsdk/pull/23) [`3f159fe`](https://github.com/BorrowBetter/arpcsdk/commit/3f159fe65ae763da2ad6fb5bb5a8fb0ea2a0a377) Thanks [@nickkessler](https://github.com/nickkessler)! - Rethrow gateway request failures (including token-exchange failures) as a plain Error with name and message only, so the ky Request and its auth header never reach a caller's logs
+
 ## 0.9.0
 
 ### Minor Changes
