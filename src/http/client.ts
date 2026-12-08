@@ -48,29 +48,41 @@ export const customInstance = async <T>(
 		}
 	}
 
-	const response = await ky(target, {
-		method,
-		headers,
-		hooks: {
-			// Lazy bearer injection: resolveToken() exchanges on the first call
-			// and refreshes once the cached token goes stale. The OAuth exchange
-			// itself runs on a bare ky.post (no hook), so there's no recursion.
-			beforeRequest: [
-				async ({ request }) => {
-					const token = await resolveToken();
-					request.headers.set("Authorization", `Bearer ${token}`);
-				},
-			],
-		},
-		...(data !== undefined ? { json: data } : {}),
-		signal,
-		throwHttpErrors: false,
-		retry: 0,
-		// Some gateway calls (program generation in particular) can take well over ky's
-		// 10s default to respond. Raise the per-request ceiling; the program poll loop
-		// handles 202/Retry-After on top of this.
-		timeout: 60_000,
-	});
+	let response: Response;
+	try {
+		response = await ky(target, {
+			method,
+			headers,
+			hooks: {
+				// Lazy bearer injection: resolveToken() exchanges on the first call
+				// and refreshes once the cached token goes stale. The OAuth exchange
+				// itself runs on a bare ky.post (no hook), so there's no recursion.
+				beforeRequest: [
+					async ({ request }) => {
+						const token = await resolveToken();
+						request.headers.set("Authorization", `Bearer ${token}`);
+					},
+				],
+			},
+			...(data !== undefined ? { json: data } : {}),
+			signal,
+			throwHttpErrors: false,
+			retry: 0,
+			// Some gateway calls (program generation in particular) can take well over ky's
+			// 10s default to respond. Raise the per-request ceiling; the program poll loop
+			// handles 202/Retry-After on top of this.
+			timeout: 60_000,
+		});
+	} catch (error) {
+		// ky errors carry the Request, auth header included, and the token
+		// exchange throws through this call too. Rethrow name and message only;
+		// a `cause` would re-attach the original.
+		const safe = new Error(
+			error instanceof Error ? error.message : String(error),
+		);
+		safe.name = error instanceof Error ? error.name : "Error";
+		throw safe;
+	}
 
 	const text = await response.text();
 	let body: T;
