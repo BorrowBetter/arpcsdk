@@ -39,12 +39,13 @@ Every operation returns `{ status, data, headers }` and **never throws on a non-
 
 ## How it works — the mental model
 
-Four things to hold in your head:
+Five things to hold in your head:
 
 - **Two hosts, one switch.** Auth happens on the **OAuth host** (`POST /v1/token`, HTTP Basic). Everything else goes to the **API gateway**. You pick an `environment` and the SDK derives both — see [Environments](#environments).
 - **The passport.** `fdr_applicant_id` is minted once at eligibility and threads through *every* subsequent call. You carry it between operations.
 - **Automatic token lifecycle.** Every `api` call carries a bearer JWT (**~900s / 15 min TTL**) that the SDK manages for you: it exchanges your credentials on the first call, caches the token, attaches it to every request, and re-exchanges ~30s before expiry. Concurrent calls share a single exchange. See [Token caching](#token-caching) to persist or share the token.
 - **No-throw responses.** Operations return `{ status, data, headers }`. Branch on `status` — don't wrap every call in try/catch.
+- **Reads retry, writes don't.** GETs (`readLead`, `getApplicationStatus`, `getApplicationReadiness`) retry up to twice on network errors and 408/429/5xx, honoring `Retry-After`; you only see the final response. Every POST/PATCH/PUT is sent once — a write retried after a lost response would repeat it, so retrying those is your call.
 
 ## The enrollment workflow
 
